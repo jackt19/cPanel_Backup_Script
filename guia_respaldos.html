@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de respaldos cPanel</title>
+<style>
+:root{--ink:#1c2430;--muted:#5b6675;--line:#dde3ea;--bg:#f6f8fa;--accent:#1f6feb;
+--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--code:#0f1720;--codeink:#e6edf3}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;color:var(--ink);background:#fff}
+.wrap{max-width:920px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .3rem}
+.sub{color:var(--muted);margin:0 0 2rem}
+h2{font-size:1.35rem;margin:2.6rem 0 .8rem;padding-top:.4rem;border-top:1px solid var(--line)}
+h3{font-size:1.05rem;margin:1.6rem 0 .5rem}
+p,li{max-width:72ch}
+code{font-family:ui-monospace,"JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;font-size:.88em}
+:not(pre)>code{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:.05em .35em}
+.code{margin:.8rem 0 1.2rem;border-radius:8px;overflow:hidden;border:1px solid #0b1118}
+.code-bar{display:flex;justify-content:space-between;align-items:center;background:#1b2633;color:#9fb0c3;
+font-size:.78rem;padding:.35rem .6rem .35rem .9rem}
+.where{font-weight:600;letter-spacing:.02em;text-transform:uppercase}
+.copy{margin-left:auto;font:inherit;font-weight:600;color:#fff;background:#2f81f7;border:0;border-radius:5px;padding:.25rem .7rem;cursor:pointer}
+.copy.done{background:var(--ok)}
+pre{margin:0;background:var(--code);color:var(--codeink);padding:1rem 1.1rem;overflow-x:auto;font-size:.86rem;line-height:1.5}
+pre code{font-size:inherit}
+.step{display:flex;gap:.8rem;align-items:center;margin:2.6rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--line)}
+.step .num{flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--accent);color:#fff;
+display:grid;place-items:center;font-weight:700}
+.step h2{margin:0;padding:0;border:0}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;padding:.1rem .5rem;border-radius:999px;margin-left:.4rem;vertical-align:middle}
+.tag.cp{background:#ddf4ff;color:#0550ae}.tag.bk{background:#fff1e5;color:#953800}
+.note{border-left:4px solid var(--accent);background:#f0f6ff;padding:.7rem 1rem;border-radius:0 6px 6px 0;margin:1rem 0}
+.note.warn{border-color:#d4a72c;background:#fff8e5}
+.note.bad{border-color:var(--bad);background:#fff0f0}
+.note.ok{border-color:var(--ok);background:#effaf2}
+.note p{margin:.2rem 0}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.93rem}
+th,td{border:1px solid var(--line);padding:.5rem .7rem;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+.toc{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:1rem 1.4rem}
+.toc ol{margin:.3rem 0;padding-left:1.2rem}
+.toc a{color:var(--accent);text-decoration:none}
+details.long>summary{cursor:pointer;font-weight:600;color:var(--accent);margin:.6rem 0}
+.diagram{display:grid;grid-template-columns:1fr auto 1fr;gap:1rem;align-items:center;margin:1.2rem 0}
+.box{border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;background:var(--bg);font-size:.92rem}
+.box b{display:block;margin-bottom:.2rem}
+.arrow{font-size:.85rem;color:var(--muted);text-align:center}
+.arrow span{display:block;font-size:1.6rem;color:var(--accent);line-height:1}
+footer{margin-top:3rem;color:var(--muted);font-size:.85rem}
+@media (max-width:640px){.diagram{grid-template-columns:1fr}.arrow span{transform:rotate(90deg)}}
+@media print{
+  .copy{display:none}
+  body{font-size:11pt}
+  .wrap{padding:0;max-width:none}
+  details.long{display:block}
+  details.long>summary{display:none}
+  pre{white-space:pre-wrap;word-break:break-all;font-size:7.5pt}
+  .code,.note,table,.box{break-inside:avoid}
+  .code.big{break-inside:auto}
+  h2,.step{break-after:avoid}
+  a{color:inherit}
+}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Respaldos cPanel → servidor de respaldos</h1>
+<p class="sub">Guía de instalación por servidor · usuario restringido con <code>rrsync</code> · script único para todos los servidores</p>
+
+<div class="toc"><b>Contenido</b>
+<ol>
+<li><a href="#como">Cómo funciona</a></li>
+<li><a href="#paso0">Paso 0 · Preparar el servidor de respaldos (una sola vez)</a></li>
+<li><a href="#paso1">Paso 1 · Crear la llave</a></li>
+<li><a href="#paso2">Paso 2 · Crear el usuario restringido</a></li>
+<li><a href="#paso3">Paso 3 · Probar la conexión</a></li>
+<li><a href="#paso4">Paso 4 · Instalar el script, la configuración y el cron</a></li>
+<li><a href="#paso5">Paso 5 · Primera ejecución manual</a></li>
+<li><a href="#resumen">Resumen por servidor</a></li>
+<li><a href="#uso">Uso diario, logs y actualización</a></li>
+<li><a href="#problemas">Solución de problemas</a></li>
+<li><a href="#pendiente">Pendiente: protección contra borrado</a></li>
+</ol></div>
+
+<h2 id="como">Cómo funciona</h2>
+<div class="diagram">
+  <div class="box"><b>Servidor cPanel (NOMBRE)</b>
+  cPanel genera <code>/backup/AAAA-MM-DD/</code><br>
+  <code>/backupscript/backupscript.sh</code> lo envía cada día por cron</div>
+  <div class="arrow"><span>→</span>rsync + SSH<br>puerto 2222</div>
+  <div class="box"><b>Servidor de respaldos</b>
+  Usuario <code>bk_NOMBRE</code><br>
+  Solo puede escribir en <code>/respaldos/NOMBRE/</code></div>
+</div>
+<ul>
+<li><b>Un usuario por servidor</b> en el servidor de respaldos (<code>bk_srv01</code>, <code>bk_servergiganet</code>, …). Ya no se usa <code>root</code>.</li>
+<li><b>Cada usuario queda encerrado en su carpeta</b> gracias a <code>rrsync -wo</code>: solo puede escribir con rsync, no puede ejecutar comandos, leer ni ver otras carpetas.</li>
+<li><b>La llave solo funciona desde la IP de su servidor</b> (<code>from=</code>). Si alguien la roba, no le sirve desde otro lugar.</li>
+<li><b>El script es idéntico en todos los servidores.</b> Lo único distinto es <code>/backupscript/backupscript.conf</code>, que contiene el nombre del servidor. De ese nombre salen el usuario, la llave y los asuntos de los correos.</li>
+</ul>
+<div class="note warn"><p><b>Regla del nombre:</b> <code>SRV</code> debe ser <b>exactamente</b> el nombre de la carpeta en <code>/respaldos/</code>, en minúsculas y sin espacios (solo letras, números, <code>-</code> y <code>_</code>). Ejemplos: <code>srv01</code>, <code>servergiganet</code>.</p></div>
+
+<div class="step" id="paso0"><div class="num">0</div><h2>Preparar el servidor de respaldos<span class="tag bk">Servidor de respaldos</span></h2></div>
+<p><b>Solo una vez</b>, no por cada servidor. Si ya lo hiciste, pasa al Paso 1.</p>
+<h3>0.1 Comprobar requisitos</h3>
+<div class="code"><div class="code-bar"><span class="where">Servidor de respaldos</span><button class="copy" data-target="c1">Copiar</button></div><pre id="c1"><code>command -v rrsync &amp;&amp; rsync --version | head -1
+sshd -T | grep -Ei &#x27;allowusers|allowgroups|pubkeyauthentication&#x27;
+</code></pre></div>
+<p>Debe mostrar <code>/usr/bin/rrsync</code> y <code>pubkeyauthentication yes</code>. Si aparece <code>allowusers</code> o <code>allowgroups</code>, hay que agregar cada usuario <code>bk_…</code> a esa lista.</p>
+<h3>0.2 Crear el script que crea usuarios</h3>
+<div class="code"><div class="code-bar"><span class="where">Servidor de respaldos</span><button class="copy" data-target="c2">Copiar</button></div><pre id="c2"><code>cat &gt; /root/crear_usuario_respaldo.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+# Uso: ./crear_usuario_respaldo.sh &lt;servidor&gt; &lt;ip_origen&gt; &quot;&lt;llave_publica&gt;&quot;
+# Ej.: ./crear_usuario_respaldo.sh servergiganet 203.0.113.10 &quot;ssh-ed25519 AAAA... backup-servergiganet&quot;
+set -euo pipefail
+
+if [ $# -ne 3 ]; then
+    echo &quot;Uso: $0 &lt;servidor&gt; &lt;ip_origen&gt; \&quot;&lt;llave_publica&gt;\&quot;&quot;
+    exit 1
+fi
+
+SRV=&quot;$1&quot;; ORIGEN_IP=&quot;$2&quot;; PUBKEY=&quot;$3&quot;
+USUARIO=&quot;bk_${SRV}&quot;
+DIR=&quot;/respaldos/${SRV}&quot;
+RRSYNC=&quot;$(command -v rrsync)&quot; || { echo &quot;rrsync no está instalado&quot;; exit 1; }
+
+# Validaciones básicas
+[[ &quot;$SRV&quot; =~ ^[a-z0-9_-]+$ ]] || { echo &quot;Nombre de servidor inválido: $SRV&quot;; exit 1; }
+[[ &quot;$PUBKEY&quot; == ssh-* ]]      || { echo &quot;La llave pública no parece válida&quot;; exit 1; }
+
+# Usuario sin contraseña utilizable (solo entra con llave).
+# La shell debe ser válida: sshd ejecuta el command= a través de ella.
+id &quot;$USUARIO&quot; &amp;&gt;/dev/null || useradd --create-home --shell /bin/bash &quot;$USUARIO&quot;
+usermod -p &#x27;*&#x27; &quot;$USUARIO&quot;
+
+# Carpeta del servidor: solo su usuario puede entrar
+mkdir -p &quot;$DIR&quot;
+chown -R &quot;$USUARIO:$USUARIO&quot; &quot;$DIR&quot;
+chmod 700 &quot;$DIR&quot;
+chmod 711 /respaldos      # se puede atravesar, pero no listar
+
+# authorized_keys propiedad de root: el usuario no puede modificar sus restricciones
+HOME_U=$(getent passwd &quot;$USUARIO&quot; | cut -d: -f6)
+install -d -m 755 -o root -g root &quot;$HOME_U/.ssh&quot;
+echo &quot;command=\&quot;$RRSYNC -wo $DIR\&quot;,restrict,from=\&quot;$ORIGEN_IP\&quot; $PUBKEY&quot; &gt; &quot;$HOME_U/.ssh/authorized_keys&quot;
+chown root:root &quot;$HOME_U/.ssh/authorized_keys&quot;
+chmod 644 &quot;$HOME_U/.ssh/authorized_keys&quot;
+
+echo &quot;OK: $USUARIO -&gt; $DIR (solo desde $ORIGEN_IP)&quot;
+EOF
+chmod 700 /root/crear_usuario_respaldo.sh
+echo &quot;Script creado en /root/crear_usuario_respaldo.sh&quot;
+</code></pre></div>
+<p>Al final debe aparecer <code>Script creado en /root/crear_usuario_respaldo.sh</code>.</p>
+
+<div class="step" id="paso1"><div class="num">1</div><h2>Crear la llave<span class="tag cp">Servidor cPanel</span></h2></div>
+<p>Cambia <code>NOMBRE_DEL_SERVIDOR</code> y pega el bloque completo.</p>
+<div class="code"><div class="code-bar"><span class="where">Servidor cPanel</span><button class="copy" data-target="c3">Copiar</button></div><pre id="c3"><code>SRV=&quot;NOMBRE_DEL_SERVIDOR&quot;
+
+ssh-keygen -t ed25519 -f /root/.ssh/backup_$SRV -N &quot;&quot; -C &quot;backup-$SRV&quot; -q
+echo; echo &quot;===== COPIA ESTOS DATOS PARA EL PASO 2 =====&quot;
+echo &quot;IP:    $(curl -4 -s ifconfig.me)&quot;
+echo &quot;LLAVE: $(cat /root/.ssh/backup_$SRV.pub)&quot;
+echo &quot;============================================&quot;
+</code></pre></div>
+<p>Copia la <b>IP</b> y la línea completa de la <b>LLAVE</b> (empieza con <code>ssh-ed25519</code>). Las vas a usar en el Paso 2.</p>
+<div class="note bad"><p><b>Nunca copies</b> el archivo <code>/root/.ssh/backup_NOMBRE</code> (sin <code>.pub</code>). Es la llave privada y se queda en el cPanel. Solo se comparte la línea que muestra este paso.</p></div>
+
+<div class="step" id="paso2"><div class="num">2</div><h2>Crear el usuario restringido<span class="tag bk">Servidor de respaldos</span></h2></div>
+<p>Reemplaza los tres valores con los datos del Paso 1 y pega el bloque completo.</p>
+<div class="code"><div class="code-bar"><span class="where">Servidor de respaldos</span><button class="copy" data-target="c4">Copiar</button></div><pre id="c4"><code>SRV=&quot;NOMBRE_DEL_SERVIDOR&quot;
+IP=&quot;IP_DEL_PASO_1&quot;
+LLAVE=&quot;ssh-ed25519 AAAA...LLAVE_DEL_PASO_1...&quot;
+
+/root/crear_usuario_respaldo.sh &quot;$SRV&quot; &quot;$IP&quot; &quot;$LLAVE&quot;
+
+# Si la carpeta ya tenía respaldos del script viejo, pasar los .tar.gz sueltos a accounts/
+cd /respaldos/$SRV &amp;&amp; mkdir -p accounts \
+  &amp;&amp; find . -maxdepth 1 -type f -name &#x27;*.tar.gz&#x27; -exec mv -t accounts/ {} + \
+  &amp;&amp; rm -f ./[0-9][0-9][0-9][0-9]_*.txt \
+  &amp;&amp; chown -R bk_$SRV: /respaldos/$SRV &amp;&amp; ls -la /respaldos/$SRV
+</code></pre></div>
+<p>Debe mostrar <code>OK: bk_NOMBRE -&gt; /respaldos/NOMBRE (solo desde …)</code> y el listado de la carpeta.</p>
+<div class="note"><p>La segunda parte solo hace falta si la carpeta ya tenía respaldos del script viejo. Mueve los <code>.tar.gz</code> sueltos a <code>accounts/</code> para mantener el formato nuevo y borra los <code>.txt</code> de fecha del script anterior (por ejemplo <code>2026_12_01_03_15_AM.txt</code>). En una carpeta nueva o vacía no hace nada.</p></div>
+
+<div class="step" id="paso3"><div class="num">3</div><h2>Probar la conexión<span class="tag cp">Servidor cPanel</span></h2></div>
+<div class="code"><div class="code-bar"><span class="where">Servidor cPanel</span><button class="copy" data-target="c5">Copiar</button></div><pre id="c5"><code>SRV=&quot;NOMBRE_DEL_SERVIDOR&quot;
+
+rsync -an --stats -e &quot;ssh -i /root/.ssh/backup_$SRV -p 2222 -o IdentitiesOnly=yes&quot; \
+  /etc/hostname bk_$SRV@209.126.85.103:/ &amp;&amp; echo &quot;✅ CONEXIÓN OK&quot;
+</code></pre></div>
+<p>Es una simulación (<code>-n</code>) y no copia nada. Si pregunta <code>Are you sure you want to continue connecting (yes/no)?</code>, escribe <b><code>yes</code></b>. <b>Este paso es obligatorio:</b> el script automático no puede responder esa pregunta.</p>
+<div class="note ok"><p>Debe terminar con <b>✅ CONEXIÓN OK</b>. Si no aparece, no sigas: revisa la sección <a href="#problemas">Solución de problemas</a>.</p></div>
+
+<div class="step" id="paso4"><div class="num">4</div><h2>Instalar el script, la configuración y el cron<span class="tag cp">Servidor cPanel</span></h2></div>
+<p>Cambia <code>NOMBRE_DEL_SERVIDOR</code> en la primera línea y pega el bloque <b>completo</b>, desde <code>SRV=</code> hasta el último <code>cat</code>. El bloque crea <code>/backupscript/backupscript.sh</code>, <code>/backupscript/backupscript.conf</code> y la tarea <code>/etc/cron.d/backupscript</code>, y al final muestra una verificación.</p>
+<details class="long"><summary>Mostrar el bloque del Paso 4 (incluye el script completo)</summary><div class="code"><div class="code-bar"><span class="where">Servidor cPanel</span><button class="copy" data-target="c6">Copiar</button></div><pre id="c6"><code>SRV=&quot;NOMBRE_DEL_SERVIDOR&quot;
+
+mkdir -p /backupscript
+cat &gt; /backupscript/backupscript.sh &lt;&lt;&#x27;EOF&#x27;
+#!/bin/bash
+# -*- ENCODING: UTF-8 -*-
+# ==============================================================================
+# backupscript.sh — Envía el respaldo más reciente de cPanel al servidor de respaldos
+#
+# Requisitos:
+#   - Usuario restringido bk_&lt;SERVER_NAME&gt; en el servidor de respaldos (rrsync -wo)
+#   - Llave privada /root/.ssh/backup_&lt;SERVER_NAME&gt; en este servidor
+#   - backupscript.conf (en la misma carpeta que este script) con:
+#         SERVER_NAME=&quot;nombre-de-la-carpeta&quot;
+#
+# Este archivo es IDÉNTICO en todos los servidores. Lo que cambia va en el .conf
+# ==============================================================================
+set -uo pipefail
+
+# ==============================================================================
+# CONFIGURACIÓN COMÚN (cualquiera de estos valores se puede cambiar en el .conf)
+# ==============================================================================
+REMOTE_IP=&quot;209.126.85.103&quot;
+REMOTE_PORT=&quot;2222&quot;
+EMAIL=&quot;mastergiganet@gmail.com&quot;
+
+BACKUP_ROOT=&quot;/backup&quot;                    # Carpeta de respaldos de cPanel
+LOG_DIR=&quot;/var/log/backupscript&quot;          # Aquí quedan los logs de cada ejecución
+LOG_KEEP_DAYS=30                         # Días que se guardan los logs locales
+LOCK_FILE=&quot;/var/lock/backupscript.lock&quot;
+
+WAIT_MAX_MIN=240     # Minutos máximos esperando a que cPanel termine su respaldo
+MAX_AGE_DAYS=2       # Avisa si el respaldo más nuevo de cPanel es más viejo que esto
+MAX_DELETE=20        # Si hubiera que borrar más archivos que esto en el destino, no los borra y avisa
+WHOLE_FILE=&quot;yes&quot;     # yes = envía archivos completos (más rápido con .tar.gz) | no = usa delta de rsync
+BWLIMIT=&quot;&quot;           # Límite de ancho de banda, ej. &quot;50M&quot; (vacío = sin límite)
+HEALTHCHECK_URL=&quot;&quot;   # Opcional: URL de healthchecks.io / Uptime Kuma (vacío = desactivado)
+
+SCRIPT_DIR=&quot;$(cd &quot;$(dirname &quot;$(readlink -f &quot;$0&quot;)&quot;)&quot; &amp;&amp; pwd)&quot;
+CONF_FILE=&quot;$SCRIPT_DIR/backupscript.conf&quot;   # El .conf va en la misma carpeta que este script
+SERVER_NAME=&quot;&quot;
+
+# ==============================================================================
+# CARGAR CONFIGURACIÓN DEL SERVIDOR
+# ==============================================================================
+if [ -f &quot;$CONF_FILE&quot; ]; then
+    # shellcheck source=/dev/null
+    source &quot;$CONF_FILE&quot;
+fi
+[ -z &quot;$SERVER_NAME&quot; ] &amp;&amp; SERVER_NAME=&quot;$(hostname -s)&quot;
+
+REMOTE_USER=&quot;bk_${SERVER_NAME}&quot;
+SSH_KEY=&quot;/root/.ssh/backup_${SERVER_NAME}&quot;
+DEST=&quot;${REMOTE_USER}@${REMOTE_IP}:/&quot;     # rrsync ya encierra al usuario en /respaldos/&lt;SERVER_NAME&gt;
+MARKER_NAME=&quot;ULTIMO_RESPALDO.txt&quot;
+
+SSH_CMD=&quot;ssh -i $SSH_KEY -p $REMOTE_PORT -o BatchMode=yes -o IdentitiesOnly=yes \
+-o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+-o Compression=no -c aes128-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr&quot;
+
+# ==============================================================================
+# FUNCIONES
+# ==============================================================================
+mkdir -p &quot;$LOG_DIR&quot;
+LOG_FILE=&quot;$LOG_DIR/backup_$(date +%F_%H%M%S).log&quot;
+WARN_COUNT=0
+MARKER_DIR=&quot;&quot;
+dirname=&quot;&quot;
+
+log()  { echo &quot;[$(date &#x27;+%F %T&#x27;)] $*&quot; | tee -a &quot;$LOG_FILE&quot;; }
+warn() { log &quot;ADVERTENCIA: $*&quot;; WARN_COUNT=$((WARN_COUNT + 1)); }
+
+send_mail() {   # $1 = asunto; el cuerpo es el log completo
+    if command -v mail &gt;/dev/null 2&gt;&amp;1; then
+        mail -s &quot;$1&quot; &quot;$EMAIL&quot; &lt; &quot;$LOG_FILE&quot;
+    else
+        log &quot;AVISO: no existe el comando &#x27;mail&#x27;; no se pudo enviar el correo.&quot;
+    fi
+}
+
+ping_health() { # $1 = &quot;&quot; (éxito) o &quot;/fail&quot;
+    [ -n &quot;$HEALTHCHECK_URL&quot; ] || return 0
+    curl -fsS -m 10 --retry 3 -o /dev/null &quot;${HEALTHCHECK_URL}${1:-}&quot; \
+        || log &quot;AVISO: no se pudo avisar a HEALTHCHECK_URL&quot;
+}
+
+finish() {      # $1 = OK | WARN | FAIL    $2 = detalle para el asunto
+    local estado=&quot;$1&quot; detalle=&quot;$2&quot; asunto
+    trap - INT TERM HUP
+    [ -n &quot;$MARKER_DIR&quot; ] &amp;&amp; rm -rf &quot;$MARKER_DIR&quot;
+    case &quot;$estado&quot; in
+        OK)   asunto=&quot;✅ Respaldo COMPLETO ${SERVER_NAME} (${detalle})&quot;;              ping_health &quot;&quot;      ;;
+        WARN) asunto=&quot;⚠️ Respaldo con ADVERTENCIAS ${SERVER_NAME} (${detalle})&quot;;      ping_health &quot;&quot;      ;;
+        *)    asunto=&quot;❌ RESPALDO FALLIDO ${SERVER_NAME} (${detalle})&quot;;               ping_health &quot;/fail&quot; ;;
+    esac
+    log &quot;Resultado: $asunto&quot;
+    send_mail &quot;$asunto&quot;
+    find &quot;$LOG_DIR&quot; -name &#x27;backup_*.log&#x27; -mtime +&quot;$LOG_KEEP_DAYS&quot; -delete 2&gt;/dev/null
+    [ &quot;$estado&quot; = &quot;FAIL&quot; ] &amp;&amp; exit 1
+    exit 0
+}
+
+fail() {        # $1 = mensaje para el log   $2 = detalle corto para el asunto
+    log &quot;ERROR: $1&quot;
+    finish FAIL &quot;$2&quot;
+}
+
+trap &#x27;fail &quot;El script fue interrumpido (se recibió una señal de parada).&quot; &quot;interrumpido&quot;&#x27; INT TERM HUP
+
+# ==============================================================================
+# 1. VALIDACIONES
+# ==============================================================================
+log &quot;=== Respaldo de ${SERVER_NAME} hacia ${REMOTE_IP} ===&quot;
+
+[[ &quot;$SERVER_NAME&quot; =~ ^[a-z0-9_-]+$ ]] \
+    || fail &quot;Nombre de servidor inválido: &#x27;$SERVER_NAME&#x27;. Revisa $CONF_FILE.&quot; &quot;configuración&quot;
+
+[ -f &quot;$SSH_KEY&quot; ] \
+    || fail &quot;No existe la llave $SSH_KEY. ¿Se creó la llave y el usuario $REMOTE_USER? Revisa $CONF_FILE.&quot; &quot;configuración&quot;
+
+# Evitar dos respaldos al mismo tiempo
+exec 9&gt;&quot;$LOCK_FILE&quot;
+flock -n 9 || fail &quot;Ya hay otro respaldo en ejecución; se canceló esta ejecución.&quot; &quot;ya estaba en ejecución&quot;
+
+# ==============================================================================
+# 2. ESPERAR A QUE cPanel TERMINE SU RESPALDO
+# ==============================================================================
+waited=0
+while pgrep -f &#x27;cpbackup|pkgacct&#x27; &gt;/dev/null; do
+    [ &quot;$waited&quot; -ge &quot;$WAIT_MAX_MIN&quot; ] \
+        &amp;&amp; fail &quot;cPanel sigue generando su respaldo después de ${WAIT_MAX_MIN} minutos de espera.&quot; &quot;cPanel no terminó&quot;
+    [ &quot;$waited&quot; -eq 0 ] &amp;&amp; log &quot;cPanel está generando su respaldo; esperando a que termine...&quot;
+    sleep 60
+    waited=$((waited + 1))
+done
+[ &quot;$waited&quot; -gt 0 ] &amp;&amp; log &quot;cPanel terminó (se esperó ${waited} min).&quot;
+
+# ==============================================================================
+# 3. UBICAR Y VALIDAR EL RESPALDO MÁS RECIENTE
+# ==============================================================================
+dirname=$(find &quot;$BACKUP_ROOT&quot; -mindepth 1 -maxdepth 1 -type d -regextype posix-extended \
+            -regex &#x27;.*/[0-9]{4}-[0-9]{2}-[0-9]{2}&#x27; -printf &#x27;%f\n&#x27; 2&gt;/dev/null | sort | tail -n 1)
+
+[ -n &quot;$dirname&quot; ] \
+    || fail &quot;No se encontró ningún respaldo con fecha (AAAA-MM-DD) en $BACKUP_ROOT.&quot; &quot;no hay origen&quot;
+
+SRC=&quot;$BACKUP_ROOT/$dirname&quot;
+
+[ -e &quot;$SRC/backup_incomplete&quot; ] \
+    &amp;&amp; fail &quot;cPanel marcó el respaldo $dirname como incompleto (existe $SRC/backup_incomplete).&quot; &quot;$dirname incompleto&quot;
+
+ACCOUNTS=$(find &quot;$SRC/accounts&quot; -mindepth 1 -maxdepth 1 2&gt;/dev/null | wc -l)
+[ &quot;$ACCOUNTS&quot; -gt 0 ] \
+    || fail &quot;$SRC/accounts no existe o está vacía. No se envía nada para no borrar el respaldo remoto.&quot; &quot;$dirname vacío&quot;
+
+AGE_DAYS=$(( ( $(date +%s) - $(date -d &quot;$dirname&quot; +%s) ) / 86400 ))
+[ &quot;$AGE_DAYS&quot; -gt &quot;$MAX_AGE_DAYS&quot; ] \
+    &amp;&amp; warn &quot;El respaldo más reciente de cPanel ($dirname) tiene ${AGE_DAYS} días. ¿cPanel dejó de generar respaldos?&quot;
+
+CP_LOG=$(ls -1t /usr/local/cpanel/logs/cpbackup/*.log 2&gt;/dev/null | head -n 1)
+if [ -n &quot;$CP_LOG&quot; ]; then
+    if grep -q &#x27;Final state is Backup::Success&#x27; &quot;$CP_LOG&quot;; then
+        log &quot;Log de cPanel: su último respaldo terminó con éxito.&quot;
+    else
+        warn &quot;El último log de cPanel ($CP_LOG) no indica &#x27;Backup::Success&#x27;. Conviene revisarlo.&quot;
+    fi
+fi
+
+log &quot;Origen: $SRC ($ACCOUNTS cuentas, $(du -sh &quot;$SRC&quot; 2&gt;/dev/null | cut -f1))&quot;
+
+# ==============================================================================
+# 4. TRANSFERENCIA
+# ==============================================================================
+RSYNC_OPTS=(
+    -a -i --stats
+    --delete --delete-delay --max-delete=&quot;$MAX_DELETE&quot;
+    --delay-updates --partial-dir=.rsync-partial
+    --filter=&quot;P $MARKER_NAME&quot;
+)
+[ &quot;$WHOLE_FILE&quot; = &quot;yes&quot; ] &amp;&amp; RSYNC_OPTS+=(--whole-file)
+[ -n &quot;$BWLIMIT&quot; ]         &amp;&amp; RSYNC_OPTS+=(--bwlimit=&quot;$BWLIMIT&quot;)
+[ -t 1 ]                  &amp;&amp; RSYNC_OPTS+=(--info=progress2)   # progreso solo si se ejecuta a mano
+
+log &quot;Enviando a $DEST ...&quot;
+START=$(date +%s)
+
+nice -n 19 ionice -c2 -n7 rsync &quot;${RSYNC_OPTS[@]}&quot; -e &quot;$SSH_CMD&quot; &quot;$SRC/&quot; &quot;$DEST&quot; 2&gt;&amp;1 | tee -a &quot;$LOG_FILE&quot;
+RC=${PIPESTATUS[0]}
+
+sed -i &#x27;s/.*\r//&#x27; &quot;$LOG_FILE&quot;   # quita del log las líneas intermedias de progreso
+DUR=$(( ($(date +%s) - START) / 60 ))
+
+case &quot;$RC&quot; in
+    0)  log &quot;rsync terminó correctamente en ${DUR} min.&quot; ;;
+    24) warn &quot;Algunos archivos desaparecieron del origen durante la copia (código 24). La copia terminó en ${DUR} min.&quot; ;;
+    25) fail &quot;rsync no borró archivos en el destino porque eran más de $MAX_DELETE (protección --max-delete). \
+Revisa si faltan cuentas en $SRC/accounts. Si el cambio es esperado, sube MAX_DELETE en $CONF_FILE para una ejecución.&quot; \
+             &quot;$dirname: demasiados borrados&quot; ;;
+    *)  fail &quot;rsync falló con código $RC (ver detalle arriba).&quot; &quot;$dirname: error rsync $RC&quot; ;;
+esac
+
+# ==============================================================================
+# 5. MARCA DEL ÚLTIMO RESPALDO EN EL DESTINO
+# ==============================================================================
+MARKER_DIR=$(mktemp -d)
+cat &gt; &quot;$MARKER_DIR/$MARKER_NAME&quot; &lt;&lt;EOM
+servidor:        $SERVER_NAME
+respaldo_cpanel: $dirname
+cuentas:         $ACCOUNTS
+enviado:         $(date &#x27;+%F %T %Z&#x27;)
+duracion_min:    $DUR
+EOM
+
+if rsync -a -e &quot;$SSH_CMD&quot; &quot;$MARKER_DIR/$MARKER_NAME&quot; &quot;$DEST&quot; &gt;&gt;&quot;$LOG_FILE&quot; 2&gt;&amp;1; then
+    log &quot;Marca $MARKER_NAME actualizada en el destino.&quot;
+else
+    warn &quot;No se pudo actualizar $MARKER_NAME en el destino.&quot;
+fi
+
+# ==============================================================================
+# 6. RESULTADO
+# ==============================================================================
+if [ &quot;$WARN_COUNT&quot; -gt 0 ]; then
+    finish WARN &quot;$dirname&quot;
+else
+    finish OK &quot;$dirname&quot;
+fi
+EOF
+chmod 700 /backupscript/backupscript.sh
+
+# Configuración de este servidor
+echo &quot;SERVER_NAME=\&quot;$SRV\&quot;&quot; &gt; /backupscript/backupscript.conf
+chmod 600 /backupscript/backupscript.conf
+
+# Tarea programada: todos los días a las 5:00 AM
+echo &#x27;0 5 * * * root /backupscript/backupscript.sh &gt;/dev/null 2&gt;&amp;1&#x27; &gt; /etc/cron.d/backupscript
+chmod 644 /etc/cron.d/backupscript
+
+echo; echo &quot;===== VERIFICACIÓN =====&quot;
+bash -n /backupscript/backupscript.sh &amp;&amp; echo &quot;✅ Script sin errores de sintaxis&quot;
+cat /backupscript/backupscript.conf
+command -v mail &gt;/dev/null &amp;&amp; echo &quot;✅ Comando mail disponible&quot; || echo &quot;❌ FALTA el comando mail&quot;
+echo &quot;Tareas de cron que mencionan backupscript (debe haber solo una):&quot;
+crontab -l 2&gt;/dev/null | grep -n backupscript
+cat /etc/cron.d/backupscript
+</code></pre></div></details>
+<h3>Revisa la verificación</h3>
+<ul>
+<li>Debe aparecer <b>✅ Script sin errores de sintaxis</b> y <code>SERVER_NAME="NOMBRE"</code>.</li>
+<li>Si dice <b>❌ FALTA el comando mail</b>, instálalo (ver <a href="#problemas">Solución de problemas</a>). Sin él no llegan los correos.</li>
+<li>Si en «Tareas de cron…» aparece una línea numerada (viene de <code>crontab -l</code>), <b>el cron viejo sigue activo</b>. Bórralo con <code>crontab -e</code> para que el respaldo no corra dos veces.</li>
+</ul>
+<div class="note"><p><b>Hora del cron:</b> 5:00 AM todos los días. Si a esa hora cPanel sigue generando su respaldo, el script espera hasta 4 horas a que termine. Aun así, conviene elegir una hora en que cPanel ya haya terminado (su horario está en WHM → <i>Backup Configuration</i>). Para cambiarla, edita <code>/etc/cron.d/backupscript</code>. Formato: <code>minuto hora * * *</code>.</p></div>
+
+<div class="step" id="paso5"><div class="num">5</div><h2>Primera ejecución manual<span class="tag cp">Servidor cPanel</span></h2></div>
+<div class="code"><div class="code-bar"><span class="where">Servidor cPanel</span><button class="copy" data-target="c7">Copiar</button></div><pre id="c7"><code>/backupscript/backupscript.sh
+</code></pre></div>
+<p>Debe empezar con <code>=== Respaldo de NOMBRE hacia 209.126.85.103 ===</code>, mostrar el progreso y terminar con <b>✅ Respaldo COMPLETO NOMBRE (fecha)</b>. También debe llegar el correo a <code>mastergiganet@gmail.com</code>.</p>
+
+<h2 id="resumen">Resumen por servidor</h2>
+<table>
+<tr><th>Paso</th><th>Dónde</th><th>Qué cambias</th></tr>
+<tr><td>0. Preparar (solo una vez)</td><td>Servidor de respaldos</td><td>nada</td></tr>
+<tr><td>1. Crear llave</td><td>cPanel nuevo</td><td><code>SRV</code></td></tr>
+<tr><td>2. Crear usuario</td><td>Servidor de respaldos</td><td><code>SRV</code>, <code>IP</code> y <code>LLAVE</code> (del Paso 1)</td></tr>
+<tr><td>3. Probar conexión</td><td>cPanel nuevo</td><td><code>SRV</code> (responder <code>yes</code> si pregunta)</td></tr>
+<tr><td>4. Instalar script y cron</td><td>cPanel nuevo</td><td><code>SRV</code></td></tr>
+<tr><td>5. Ejecución manual</td><td>cPanel nuevo</td><td>nada</td></tr>
+</table>
+
+<h2 id="uso">Uso diario, logs y actualización</h2>
+<h3>Correos que vas a recibir</h3>
+<table>
+<tr><th>Asunto</th><th>Significado</th></tr>
+<tr><td>✅ Respaldo COMPLETO NOMBRE (fecha)</td><td>Todo bien.</td></tr>
+<tr><td>⚠️ Respaldo con ADVERTENCIAS NOMBRE (fecha)</td><td>Se copió, pero hay algo que revisar. El motivo está en las líneas <code>ADVERTENCIA:</code> del correo.</td></tr>
+<tr><td>❌ RESPALDO FALLIDO NOMBRE (motivo)</td><td>No se completó. La causa está en la línea <code>ERROR:</code> del correo.</td></tr>
+</table>
+<div class="note warn"><p><b>Si un día no llega ningún correo</b>, también es una alerta: el cron no corrió o el servidor no puede enviar correo. Para que te avisen automáticamente cuando no llega el reporte, puedes poner <code>HEALTHCHECK_URL="…"</code> (healthchecks.io o Uptime Kuma) en el <code>.conf</code>.</p></div>
+
+<h3>Ver logs (cPanel)</h3>
+<p>Cada ejecución deja un log en <code>/var/log/backupscript/</code>. Se guardan 30 días.</p>
+<div class="code"><div class="code-bar"><span class="where">Servidor cPanel</span><button class="copy" data-target="c8">Copiar</button></div><pre id="c8"><code>ls -lt /var/log/backupscript/ | head        # últimos logs
+less &quot;$(ls -1t /var/log/backupscript/*.log | head -1)&quot;   # ver el más reciente
+</code></pre></div>
+
+<h3>Comprobar el último respaldo recibido (servidor de respaldos)</h3>
+<div class="code"><div class="code-bar"><span class="where">Servidor de respaldos</span><button class="copy" data-target="c9">Copiar</button></div><pre id="c9"><code>cat /respaldos/NOMBRE_DEL_SERVIDOR/ULTIMO_RESPALDO.txt
+ls -la /respaldos/NOMBRE_DEL_SERVIDOR/accounts | head
+</code></pre></div>
+
+<h3>Opciones del <code>.conf</code></h3>
+<p>Cualquier variable de la sección «CONFIGURACIÓN COMÚN» del script se puede cambiar solo en un servidor. Se agrega una línea en su <code>/backupscript/backupscript.conf</code>:</p>
+<table>
+<tr><th>Variable</th><th>Por defecto</th><th>Para qué</th></tr>
+<tr><td><code>SERVER_NAME</code></td><td>—</td><td>Nombre del servidor y de su carpeta (obligatorio)</td></tr>
+<tr><td><code>BWLIMIT</code></td><td>vacío</td><td>Limita el ancho de banda, ej. <code>"50M"</code></td></tr>
+<tr><td><code>MAX_DELETE</code></td><td>20</td><td>Máximo de archivos que puede borrar en el destino (protección)</td></tr>
+<tr><td><code>WAIT_MAX_MIN</code></td><td>240</td><td>Minutos máximos de espera a que cPanel termine</td></tr>
+<tr><td><code>MAX_AGE_DAYS</code></td><td>2</td><td>Avisa si el respaldo de cPanel es más viejo</td></tr>
+<tr><td><code>WHOLE_FILE</code></td><td>yes</td><td><code>no</code> si usas respaldos incrementales o sin comprimir</td></tr>
+<tr><td><code>HEALTHCHECK_URL</code></td><td>vacío</td><td>Aviso externo si el respaldo deja de ejecutarse</td></tr>
+</table>
+
+<h3>Actualizar el script en el futuro</h3>
+<p>Repite el <a href="#paso4">Paso 4</a> en cada servidor. El <code>.conf</code> se vuelve a escribir con el mismo nombre y el cron se reemplaza, así que no se pierde nada ni se duplica.</p>
+
+<h2 id="problemas">Solución de problemas</h2>
+<table>
+<tr><th>Mensaje</th><th>Causa probable</th><th>Qué hacer</th></tr>
+<tr><td><code>No existe la llave /root/.ssh/backup_X</code></td>
+<td>Falta el <code>.conf</code>, o el nombre que tiene no es el correcto. El script usó entonces el hostname como nombre.</td>
+<td><code>cat /backupscript/backupscript.conf</code> y <code>ls /root/.ssh/backup_*</code>. El nombre del <code>.conf</code> y el de la llave deben coincidir.</td></tr>
+<tr><td><code>Permission denied (publickey)</code></td>
+<td>La IP de <code>from=</code> no es la IP real de salida del cPanel, o la llave se pegó incompleta.</td>
+<td>En el respaldos: <code>cat /home/bk_NOMBRE/.ssh/authorized_keys</code>. Compara la IP con <code>curl -4 ifconfig.me</code> en el cPanel. Repite el Paso 2 con los datos correctos.</td></tr>
+<tr><td><code>Host key verification failed</code></td>
+<td>Nunca se aceptó la huella del servidor de respaldos, o el servidor de respaldos cambió.</td>
+<td>Repite el <a href="#paso3">Paso 3</a> y responde <code>yes</code>.</td></tr>
+<tr><td><code>Connection timed out</code> / <code>refused</code> / error 255</td>
+<td>Un firewall bloquea el puerto 2222, o el servidor de respaldos está caído.</td>
+<td>Prueba <code>nc -vz 209.126.85.103 2222</code> desde el cPanel. Revisa el firewall (CSF/firewalld) de ambos lados.</td></tr>
+<tr><td><code>rrsync</code> rechaza una opción</td>
+<td>La versión de rrsync no permite esa opción.</td>
+<td>Copia el error completo y revísalo antes de quitar opciones del script.</td></tr>
+<tr><td>❌ <code>demasiados borrados</code> (código 25)</td>
+<td>El destino tiene más de 20 archivos que ya no existen en el origen. Puede ser la reorganización inicial, cuentas eliminadas o un respaldo de cPanel incompleto.</td>
+<td>Revisa que <code>/backup/FECHA/accounts</code> tenga todas las cuentas. Si el cambio es esperado, pon <code>MAX_DELETE=500</code> en el <code>.conf</code> para una sola ejecución y después quítalo.</td></tr>
+<tr><td>❌ <code>cPanel no terminó</code></td>
+<td>El respaldo de cPanel sigue corriendo después de 4 horas.</td>
+<td>Revisa en WHM → <i>Backup</i>. Si es normal que tarde tanto, sube <code>WAIT_MAX_MIN</code> o mueve la hora del cron.</td></tr>
+<tr><td>⚠️ <code>no indica 'Backup::Success'</code></td>
+<td>El último log de cPanel no dice que terminó bien.</td>
+<td><code>grep -h "Final state" $(ls -1t /usr/local/cpanel/logs/cpbackup/*.log | head -3)</code></td></tr>
+<tr><td>❌ <code>FALTA el comando mail</code></td>
+<td>El paquete de correo no está instalado.</td>
+<td>AlmaLinux/Rocky 9: <code>dnf install -y s-nail</code>. CentOS 7 o AlmaLinux 8: <code>yum install -y mailx</code>.</td></tr>
+<tr><td>❌ <code>ya estaba en ejecución</code></td>
+<td>Una ejecución anterior sigue corriendo, o hay dos crons.</td>
+<td><code>pgrep -af backupscript</code>, <code>crontab -l</code> y <code>cat /etc/cron.d/backupscript</code>.</td></tr>
+</table>
+
+<h2 id="pendiente">Pendiente: protección contra borrado</h2>
+<div class="note warn"><p>El usuario <code>bk_NOMBRE</code> solo puede tocar su carpeta, pero dentro de ella <b>sí puede borrar y sobrescribir</b>, porque <code>--delete</code> lo necesita. Si un servidor cPanel queda comprometido, el atacante podría dañar el respaldo de <i>ese</i> servidor, nunca el de los demás.</p>
+<p>Para cerrar este punto falta guardar versiones o snapshots que el usuario no pueda tocar. Cómo hacerlo depende del sistema de archivos de <code>/respaldos</code> (se consulta con <code>df -T /respaldos</code>).</p></div>
+
+<footer>Guía generada el 07/12/2026 · Script: <code>/backupscript/backupscript.sh</code> · Configuración: <code>/backupscript/backupscript.conf</code></footer>
+</div>
+<script>
+document.querySelectorAll('.copy').forEach(function(b){
+  b.addEventListener('click',function(){
+    var t=document.getElementById(b.dataset.target).innerText;
+    var ok=function(){b.textContent='¡Copiado!';b.classList.add('done');
+      setTimeout(function(){b.textContent='Copiar';b.classList.remove('done')},1600)};
+    if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok)}
+    else{var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
+      document.execCommand('copy');document.body.removeChild(a);ok()}
+  });
+});
+// Al imprimir, abrir los bloques plegados para que salgan en el PDF
+window.addEventListener('beforeprint',function(){document.querySelectorAll('details').forEach(function(d){d.open=true})});
+</script>
+</body></html>
